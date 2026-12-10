@@ -107,9 +107,9 @@ async function runTest() {
   console.log(`Indexing complete in ${(indexEnd - indexStart).toFixed(2)}ms. Total rows: ${engine.getTotalRows().toLocaleString()}`);
   console.log(`Total Columns: ${engine.getHeaders().length}`);
 
-  console.log('\n--- Reading Page 500,000 (size 5) from middle of file ---');
+  console.log('\n--- Reading Page 100,000 (size 5) from middle of file ---');
   const readStart = performance.now();
-  const pageMiddle = await engine.readPage(500000, 5);
+  const pageMiddle = await engine.readPage(100000, 5);
   const readEnd = performance.now();
   console.log(`Read page took ${(readEnd - readStart).toFixed(2)}ms:`);
   console.log(pageMiddle.map(r => r.values.slice(0, 5).join(',') + `, ... (+115 cols)`));
@@ -122,12 +122,33 @@ async function runTest() {
   console.log('Search Result rows (first 3 columns shown):', searchResult.rows.map(r => r.values.slice(0, 3).join(',') + ` ... col60: ${r.values[60]} ...`));
 
   console.log('\n--- Searching for Thai "สวัสดี" ---');
+  const thaiStart = performance.now();
   const thaiSearch = await engine.search('สวัสดี', 5);
+  console.log(`Search took ${(performance.now() - thaiStart).toFixed(2)}ms:`);
   console.log('Thai search result rows (first 5 columns):', thaiSearch.rows.map(r => r.values.slice(0, 5)));
 
   console.log('\n--- Searching for emoji "🚀" ---');
+  const emojiStart = performance.now();
   const emojiSearch = await engine.search('🚀', 5);
+  console.log(`Search took ${(performance.now() - emojiStart).toFixed(2)}ms:`);
   console.log('Emoji search result rows (first 5 columns):', emojiSearch.rows.map(r => r.values.slice(0, 5)));
+
+  console.log('\n--- Searching for "targetrow" in column 60 only (case-insensitive) ---');
+  const columnStart = performance.now();
+  const columnSearch = await engine.search('targetrow', 5, [60]);
+  console.log(`Search took ${(performance.now() - columnStart).toFixed(2)}ms, rows found: ${columnSearch.rows.map(r => r.id).join(', ')}`);
+
+  console.log('\n--- Searching for a term that does not exist (full scan) ---');
+  const missStart = performance.now();
+  const missSearch = await engine.search('NoSuchValueAnywhere', 5);
+  console.log(`Search took ${(performance.now() - missStart).toFixed(2)}ms, rows found: ${missSearch.rows.length}`);
+
+  console.log('\n--- Filtering col60 contains "target" ---');
+  const filterStart = performance.now();
+  const filterResult = await engine.filter([{ colIndex: 60, operator: 'contains', value: 'target' }], 5);
+  console.log(`Filter took ${(performance.now() - filterStart).toFixed(2)}ms, rows found: ${filterResult.rows.map(r => r.id).join(', ')}`);
+
+  console.log(`\nMemory in use (RSS): ${(process.memoryUsage().rss / (1024 * 1024)).toFixed(0)} MB`);
 
   // Clean up
   fs.unlinkSync(testFile);
